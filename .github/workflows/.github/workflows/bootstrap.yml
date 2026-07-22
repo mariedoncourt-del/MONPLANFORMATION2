@@ -1,0 +1,63 @@
+name: Installation initiale de MAF Campus
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  installer:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Récupération du dépôt
+        uses: actions/checkout@v4
+
+      - name: Installation de PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.3"
+          extensions: mbstring, intl, pdo_mysql, bcmath, gd, zip
+          coverage: none
+
+      - name: Vérification du dépôt
+        shell: bash
+        run: |
+          if [ -f "composer.json" ]; then
+            echo "Le projet semble déjà installé."
+            exit 1
+          fi
+
+      - name: Création du projet Laravel
+        shell: bash
+        run: |
+          composer create-project laravel/laravel:^13.0 /tmp/maf-campus \
+            --prefer-dist \
+            --no-interaction
+
+          rsync -a \
+            --exclude=".git" \
+            --exclude=".env" \
+            /tmp/maf-campus/ ./
+
+      - name: Vérification du projet
+        shell: bash
+        run: |
+          php artisan --version
+          composer validate --no-check-publish
+
+      - name: Enregistrement dans GitHub
+        shell: bash
+        run: |
+          git config user.name "MAF Campus Builder"
+          git config user.email "actions@github.com"
+          git add -A
+
+          if git diff --cached --quiet; then
+            echo "Aucune modification à enregistrer."
+            exit 0
+          fi
+
+          git commit -m "Initialisation du projet Laravel MAF Campus"
+          git push origin main
